@@ -42,9 +42,9 @@ crashes or hangs; it must not be put on the inference path.
 
 The matcher and precision gate are tested with mock capabilities, including
 mixed tensor dtypes, alignment, dynamic shapes, and exact-capability priority.
-They do not execute operations or produce execution provenance. AC-3 remains
-open until a qualified adapter, scheduler and executor demonstrate the actual
-device execution and report; mock eligibility alone does not satisfy it.
+The experimental executor reports per-operation mock outcomes and dtypes, but
+is not connected to inference or a run-level report. AC-3 remains open until a
+qualified real adapter demonstrates device execution and provenance.
 
 ## Phase 3: Intel and fallback
 
@@ -53,11 +53,21 @@ device execution and report; mock eligibility alone does not satisfy it.
 - [ ] T3.2 Implement staged output, isolation, fallback and circuit breaker.
 - [ ] T3.3 Test fault paths and numerical behavior; qualify real Intel hardware.
 
+An experimental synchronous executor now stages buffers, invokes an existing
+path callback on ordinary adapter failures, and applies a bounded session
+circuit breaker. Mock tests cover partial writes, changed descriptors, missing
+runtime, resource limits and fallback failure. This does not isolate a native
+crash or hang, implement the Intel adapter, or integrate the engine fallback.
+
 ## Phase 4: scheduling and concurrency
 
 - [ ] T4.1 Add conservative cost-based placement behind explicit enablement.
 - [ ] T4.2 Dispatch independent NPU work asynchronously with bounded resources.
 - [ ] T4.3 Test concurrency and unprofitable-placement fallback.
+
+The experimental cost gate uses caller-provided baselines and adapter
+estimates; mock tests exercise unknown costs, the safety margin and compile
+amortization. It is not adaptive or asynchronous and has no inference hook.
 
 ## Phase 5: telemetry and adaptation
 

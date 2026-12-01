@@ -53,8 +53,23 @@ consent for each distinct converted dtype; unknown conversions fail closed.
 Equal-dtype strict matching also requires qualified exact arithmetic. When
 several capabilities qualify, exact precision is preferred. A match decision
 records the proposed compute and per-tensor dtypes, not an execution report:
-actual device, fallback and dtype provenance must be produced only by the
-future executor after it knows which path ran.
+the experimental executor reports actual placement and dtypes only after a
+path completes.
+
+The synchronous, disabled-by-default experimental executor accepts a
+caller-supplied existing-path callback. It stages input and output buffers
+within a caller-supplied limit, falls back on ordinary adapter errors, reports
+the outcome, and maintains a bounded per-device/per-signature session breaker.
+It snapshots a matched capability before further adapter calls. This executor
+is currently used only by mock tests; no engine operation, production adapter,
+or run-level provenance summary uses it.
+
+The experimental cost gate requires a finite positive caller-supplied baseline
+and known, nonnegative adapter costs for the selected capability. It compares
+transfer plus execution plus amortized compile against the baseline with a 15%
+margin; unknown or unprofitable costs use the existing path. Callers must set
+expected reuse to one unless the adapter really reuses compiled work. These are
+estimates, not measurements or a throughput guarantee.
 
 `DeviceInfo`, `OpSignature`, `PrecisionPolicy`, `MatchDecision`,
 `ScheduleDecision`, `FallbackReason` and `ExecutionReport` are shared concepts.
@@ -75,8 +90,9 @@ Stage output until completion succeeds. A subprocess or equivalent isolation
 boundary is required before claiming that a native runtime crash or hang
 cannot terminate the engine. A timed-out worker must be stopped before fallback
 and must not retain access to buffers that the fallback or later work uses.
-The planned session breaker defaults to three consecutive failures for the
-full signature and device/runtime identity. Persist calibration atomically,
+The experimental session breaker defaults to three consecutive failures for
+the full signature and device/runtime identity. It has 16 entries and rejects
+new attempts when full. Persist calibration atomically,
 invalidate it on fingerprint changes and bound its size.
 
 ## Verification
