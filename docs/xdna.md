@@ -25,6 +25,48 @@ Intel AI Boost is not an AMD XDNA device. This XDNA backend does not make
 Intel NPUs available to Colibri; neither inventory presence nor an installed
 third-party runtime proves that model operations can be offloaded.
 
+### Intel NPU operation pilot
+
+`c/tools/qwen_npu_pilot.py` is an isolated experiment, not an inference
+backend. It reads the layer-0 Qwen shared-expert gate weight from an existing
+F16 safetensors checkpoint and compares the Qwen engine's dense-int8 CPU
+kernel with an OpenVINO NPU FP16 projection, using synthetic activations.
+The CPU executable uses the actual `qw_quantize` and `matmul_d` functions.
+The NPU receives those quantized weights dequantized to FP16; the CPU
+quantizes activations to int8, so outputs are not expected to be identical.
+The pilot checks that both runtime inputs actually affect the NPU result.
+
+Build the reference with the normal C toolchain, then use an existing Python
+environment with NumPy and OpenVINO installed:
+
+```text
+make -C c tests/qwen_npu_cpu_reference
+python c/tools/qwen_npu_pilot.py --model <qwen-model-dir> --reference c/tests/qwen_npu_cpu_reference --rows 256 --threads 16 --repetitions 20
+```
+
+On Windows the reference is `tests\qwen_npu_cpu_reference.exe` and the make
+target has the `.exe` suffix. The model is read-only. The JSON report contains
+timings and error metrics, not weights or activations. Compilation, one-time
+weight preparation, first inference and repeated inference are separate;
+repeated NPU timings include copying each activation into the request and
+copying its output. The NPU weight input buffer is prepared once. Results do
+not include full-model latency, routing, simultaneous CPU/GPU work, energy or
+quality evaluation and must not be used to enable offload automatically.
+
+On one Core Ultra 7 165H (16 CPU threads, OpenVINO 2026.4.1), initial
+20-sample runs using the real layer-0 weight gave these warm medians:
+
+| Rows | CPU | NPU |
+|---|---:|---:|
+| 16 | 0.191 ms | 0.786 ms |
+| 64 | 0.525 ms | 0.843 ms |
+| 256 | 1.74–2.90 ms | 1.45–1.57 ms |
+
+The 256-row ranges cover four sequential trials; the CPU was measured before
+the NPU in each trial. The NPU differed from the CPU by about 0.84% relative
+L2 in these synthetic-input trials. These noisy operation-level results do
+not establish a model-quality or end-to-end speed improvement.
+
 `--xdna` works by setting `COLI_XDNA=1` for the engine, and the engine reads that
 variable directly — so if you export it yourself it has the same effect, with or
 without the flag. That is the only other way in.
