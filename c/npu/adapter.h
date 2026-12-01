@@ -25,7 +25,8 @@ typedef enum {
     COLI_NPU_INVALID,
     COLI_NPU_OUT_OF_MEMORY,
     COLI_NPU_TIMEOUT,
-    COLI_NPU_RUNTIME_ERROR
+    COLI_NPU_RUNTIME_ERROR,
+    COLI_NPU_PARTIAL
 } ColiNpuStatus;
 
 typedef enum {
