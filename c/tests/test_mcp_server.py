@@ -133,6 +133,19 @@ class Protocol(unittest.TestCase):
             self.assertEqual(tool["inputSchema"]["type"], "object")
             json.dumps(tool)
 
+    def test_detect_hardware_exposes_inventory_without_claiming_backend_readiness(self):
+        accelerators = {"inventory": "detected",
+                        "devices": [{"name": "Intel(R) AI Boost", "driver_status": "OK"}],
+                        "backend_status": "not_probed", "memory_limit_bytes": None,
+                        "batch_buckets": None}
+        report = {"compute_accelerators": accelerators}
+        with mock.patch.object(mcp_server.setup_hw, "detect", return_value=report), \
+             mock.patch.object(mcp_server.setup_hw, "format_report", return_value="summary"):
+            self.x.send(request(3, "tools/call", {"name": "detect_hardware", "arguments": {}}))
+            result = self.x.reply(3)["result"]
+        self.assertFalse(result["isError"])
+        self.assertEqual(result["structuredContent"]["compute_accelerators"], accelerators)
+
     def test_status_before_setup(self):
         self.x.send(request(1, "tools/call", {"name": "status", "arguments": {}}))
         result = self.x.reply(1)["result"]

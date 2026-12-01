@@ -35,6 +35,11 @@ def write_shard(path, tensors):
 
 class DoctorTest(unittest.TestCase):
     def setUp(self):
+        patcher = mock.patch("setup_hw.detect_compute_accelerators", return_value={
+            "inventory": "unavailable", "devices": [], "backend_status": "not_probed",
+            "memory_limit_bytes": None, "batch_buckets": None})
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         self.model = self.root / "model"
@@ -99,6 +104,19 @@ class DoctorTest(unittest.TestCase):
         self.assertEqual(checks["memory.ram"]["status"], "pass")
         self.assertEqual(checks["model.shards"]["details"]["shards"], 1)
         self.assertEqual(exit_code(report), 0)
+
+    def test_detected_accelerator_is_not_claimed_as_ready(self):
+        inventory = {"inventory": "detected",
+                     "devices": [{"name": "Intel(R) AI Boost", "driver_status": "OK"}],
+                     "backend_status": "not_probed", "memory_limit_bytes": None,
+                     "batch_buckets": None}
+        with mock.patch("setup_hw.detect_compute_accelerators", return_value=inventory):
+            report = self.report()
+        check = self.checks_by_id(report)["accelerator.npu"]
+        self.assertEqual(check["status"], "skip")
+        self.assertEqual(check["details"], inventory)
+        self.assertIn("no automatic offload", check["summary"])
+        self.assertIn("Intel(R) AI Boost", format_doctor(report))
 
     def test_missing_model_collects_failures_instead_of_stopping_early(self):
         report = self.report(model=self.root / "missing")

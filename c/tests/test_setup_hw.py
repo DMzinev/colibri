@@ -8,6 +8,7 @@ system calls' results) so the detection is checked without the hardware.
 import ctypes
 import os
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -557,6 +558,40 @@ class VulkanParsing(unittest.TestCase):
             result = setup_hw.detect_vulkan(wsl=False)
         self.assertEqual(result["source"], "vulkaninfo")
         self.assertEqual(len(result["devices"]), 2)
+
+
+class ComputeAccelerators(unittest.TestCase):
+    def test_windows_inventory_distinguishes_presence_from_backend_readiness(self):
+        text = ('[{"Name":"Intel(R) AI Boost","Status":"OK","Present":true},'
+                '{"Name":"old device","Status":"Error","Present":false}]')
+        completed = subprocess.CompletedProcess([], 0, stdout=text, stderr="")
+        with mock.patch.object(setup_hw.sys, "platform", "win32"), \
+             mock.patch.object(setup_hw.subprocess, "run", return_value=completed):
+            report = setup_hw.detect_compute_accelerators()
+        self.assertEqual(report["inventory"], "detected")
+        self.assertEqual(report["devices"], [{"name": "Intel(R) AI Boost", "driver_status": "OK"}])
+        self.assertEqual(report["backend_status"], "not_probed")
+        self.assertIsNone(report["memory_limit_bytes"])
+        self.assertIsNone(report["batch_buckets"])
+
+    def test_no_devices_failure_and_invalid_output_are_distinct(self):
+        with mock.patch.object(setup_hw.sys, "platform", "win32"), \
+             mock.patch.object(setup_hw.subprocess, "run") as run:
+            run.return_value = subprocess.CompletedProcess([], 0, stdout="[]", stderr="")
+            self.assertEqual(setup_hw.detect_compute_accelerators()["inventory"], "not_detected")
+            for value in ("not json", '[{"Name":"NPU","Present":null}]'):
+                run.return_value = subprocess.CompletedProcess([], 0, stdout=value, stderr="")
+                self.assertEqual(setup_hw.detect_compute_accelerators()["inventory"], "unavailable")
+            run.return_value = subprocess.CompletedProcess([], 1, stdout="[]", stderr="failed")
+            self.assertEqual(setup_hw.detect_compute_accelerators()["inventory"], "unavailable")
+            run.side_effect = subprocess.TimeoutExpired("powershell", 20)
+            self.assertEqual(setup_hw.detect_compute_accelerators()["inventory"], "unavailable")
+
+    def test_other_platform_is_unknown_not_absent(self):
+        with mock.patch.object(setup_hw.sys, "platform", "linux"), \
+             mock.patch.object(setup_hw.subprocess, "run") as run:
+            self.assertEqual(setup_hw.detect_compute_accelerators()["inventory"], "unsupported")
+            run.assert_not_called()
 
 
 class Report(unittest.TestCase):
