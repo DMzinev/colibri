@@ -34,7 +34,9 @@ static ColiNpuStatus estimate(void *ctx, size_t device,
 
 static int tensor_matches(const ColiNpuTensorSpec *t, const ColiNpuTensorConstraint *c) {
     if (t->dtype != c->dtype || t->rank != c->rank || t->rank > COLI_NPU_MAX_RANK ||
-        !t->layout || !c->layout || strcmp(t->layout, c->layout)) return 0;
+        !t->layout || !c->layout || strcmp(t->layout, c->layout) ||
+        (c->alignment_bytes && (!t->alignment_bytes ||
+         t->alignment_bytes % c->alignment_bytes))) return 0;
     for (unsigned i = 0; i < t->rank; i++) {
         const ColiNpuDimConstraint *d = &c->dims[i];
         if (!d->multiple || t->dims[i] < d->min || t->dims[i] > d->max ||
@@ -74,6 +76,7 @@ static ColiNpuStatus prepare(void *ctx, size_t device, const ColiNpuOpSignature 
          memcmp(op->attributes, cap->attributes, op->attributes_bytes))) ||
         op->input_count != 1 || op->input_count != cap->input_count ||
         op->input_count > COLI_NPU_MAX_INPUTS ||
+        (op->dynamic_shapes && !cap->supports_dynamic_shapes) ||
         !tensor_matches(&op->output, &cap->output))
         return COLI_NPU_UNSUPPORTED;
     for (unsigned i = 0; i < op->input_count; i++)

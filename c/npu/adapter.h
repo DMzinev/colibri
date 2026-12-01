@@ -7,7 +7,7 @@
 /* Internal C contract; not yet a stable external plugin ABI. */
 #define COLI_NPU_MAX_RANK 8
 #define COLI_NPU_MAX_INPUTS 4
-#define COLI_NPU_ADAPTER_CONTRACT_VERSION 1u
+#define COLI_NPU_ADAPTER_CONTRACT_VERSION 2u
 
 typedef enum {
     COLI_NPU_DTYPE_UNKNOWN = 0,
@@ -61,6 +61,8 @@ typedef struct {
     const char *layout;
     unsigned rank;
     uint64_t dims[COLI_NPU_MAX_RANK];
+    /* Guaranteed buffer alignment in bytes; zero means unknown. */
+    uint64_t alignment_bytes;
 } ColiNpuTensorSpec;
 
 typedef struct {
@@ -70,6 +72,7 @@ typedef struct {
     unsigned input_count;
     ColiNpuTensorSpec inputs[COLI_NPU_MAX_INPUTS];
     ColiNpuTensorSpec output;
+    int dynamic_shapes;
 } ColiNpuOpSignature;
 
 typedef struct {
@@ -88,6 +91,7 @@ typedef struct {
     const char *layout;
     unsigned rank;
     ColiNpuDimConstraint dims[COLI_NPU_MAX_RANK];
+    uint64_t alignment_bytes;
 } ColiNpuTensorConstraint;
 
 typedef struct {
@@ -100,6 +104,7 @@ typedef struct {
     ColiNpuDtype execution_dtype;
     int correctness_qualified;
     int exact_arithmetic;
+    int supports_dynamic_shapes;
 } ColiNpuCapability;
 
 /* Zero permits no reduced dtype; bit (1u << ColiNpuDtype) grants that dtype. */
@@ -109,6 +114,8 @@ typedef struct {
     int eligible, reduced_precision;
     ColiNpuDtype execution_dtype;
     ColiNpuFallbackReason reason;
+    unsigned input_count;
+    ColiNpuDtype input_dtypes[COLI_NPU_MAX_INPUTS], output_dtype;
 } ColiNpuMatchDecision;
 
 typedef enum { COLI_NPU_EXISTING_PATH = 0, COLI_NPU_DEVICE } ColiNpuTarget;
