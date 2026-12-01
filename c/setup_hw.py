@@ -909,6 +909,53 @@ def detect_windows_video():
     return parse_win_video_controllers(text)
 
 
+def parse_windows_compute_accelerators(text):
+    """Parse Windows' compute-accelerator inventory, not inference readiness."""
+    data = json.loads(text)
+    if not isinstance(data, list):
+        raise ValueError("accelerator inventory is not a list")
+    devices = []
+    for row in data:
+        if not isinstance(row, dict):
+            raise ValueError("invalid accelerator inventory entry")
+        name, status, present = row.get("Name"), row.get("Status"), row.get("Present")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("accelerator name is missing")
+        if status is not None and not isinstance(status, str):
+            raise ValueError("invalid accelerator status")
+        if not isinstance(present, bool):
+            raise ValueError("accelerator presence is unknown")
+        if not present:
+            continue
+        devices.append({"name": name.strip(), "driver_status": status})
+    return devices
+
+
+def detect_compute_accelerators():
+    """Read-only inventory; no driver, helper or kernel is loaded."""
+    result = {"inventory": "unsupported", "devices": [], "backend_status": "not_probed",
+              "memory_limit_bytes": None, "batch_buckets": None}
+    if sys.platform != "win32":
+        return result
+    result["inventory"] = "unavailable"
+    command = [
+        "powershell", "-NoProfile", "-NonInteractive", "-Command",
+        "$ErrorActionPreference='Stop'; "
+        "$items=@(Get-CimInstance Win32_PnPEntity -Filter \"PNPClass='ComputeAccelerator'\" "
+        "| Select-Object Name,Status,Present); ConvertTo-Json -InputObject $items -Compress",
+    ]
+    try:
+        process = subprocess.run(command, capture_output=True, text=True, errors="replace",
+                                 timeout=20, stdin=subprocess.DEVNULL)
+        if process.returncode:
+            return result
+        result["devices"] = parse_windows_compute_accelerators(process.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return result
+    result["inventory"] = "detected" if result["devices"] else "not_detected"
+    return result
+
+
 # ---------------------------------------------------------------- the report
 
 
@@ -944,6 +991,7 @@ def detect(target_dir=None, probe_gpu=True):
         "vulkan": {"devices": [], "icd": None, "source": None},
         "nvidia": [],
         "windows_video": [],
+        "compute_accelerators": detect_compute_accelerators(),
     }
     if target:
         report["disk"] = {"path": target, "free_bytes": disk_free(target),
@@ -1016,6 +1064,16 @@ def format_report(report):
             lines.append(f"  GPU     none usable (Vulkan sees only {cpu_only[0]['name']}, a CPU rasterizer)")
         else:
             lines.append("  GPU     none found (the engine runs on the CPU)")
+    accelerators = report.get("compute_accelerators")
+    if accelerators:
+        if accelerators["devices"]:
+            for device in accelerators["devices"]:
+                lines.append(f"  Accelerator {device['name']} (Windows status: "
+                             f"{device['driver_status'] or 'unknown'}; backend not probed)")
+        elif accelerators["inventory"] == "not_detected":
+            lines.append("  NPU     no Windows compute accelerator detected; backend not probed")
+        else:
+            lines.append(f"  NPU     inventory {accelerators['inventory']}; backend not probed")
     system = osi.get("pretty_name") or osi.get("platform")
     if osi.get("wsl"):
         system = f"{system} under WSL2"

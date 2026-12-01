@@ -134,6 +134,17 @@ def _check(identifier, status, summary, **details):
     return item
 
 
+def _compute_accelerator_check():
+    from setup_hw import detect_compute_accelerators
+    accelerators = detect_compute_accelerators()
+    names = ", ".join(device["name"] for device in accelerators["devices"])
+    return _check("accelerator.npu", "skip",
+                  (names + "; " if names else
+                   "compute accelerator inventory " + accelerators["inventory"] + "; ")
+                  + "NPU backend readiness not probed; no automatic offload",
+                  **accelerators)
+
+
 def _json_object(pairs):
     result = {}
     for key, value in pairs:
@@ -826,6 +837,8 @@ def run_doctor(model, ram_gb=0, context=4096, gpu_indices=None, vram_gb=0, *,
     else:
         checks.append(_check("accelerator.gpu", "skip", "no supported GPU detected; CPU path is available"))
 
+    checks.append(_compute_accelerator_check())
+
     try:
         if resolved is None:
             raise ValueError("placement requires a registered model family")
@@ -981,7 +994,7 @@ def run_image_doctor(model, engine_path, available_memory=None):
     on demand."""
     from image_engine import COMPONENTS, TOKENIZER_FILE, plan_image_model
     model = Path(model).expanduser().resolve()
-    checks = []
+    checks = [_compute_accelerator_check()]
     readable = model.is_dir() and os.access(model, os.R_OK)
     checks.append(_check("model.path", "pass" if readable else "fail",
                          "model directory is readable" if readable else
@@ -1045,7 +1058,7 @@ def run_decision_doctor(model, engine_path, available_memory=None):
     import json
     import struct
     model = Path(model).expanduser().resolve()
-    checks = []
+    checks = [_compute_accelerator_check()]
     readable = model.is_dir() and os.access(model, os.R_OK)
     checks.append(_check("model.path", "pass" if readable else "fail",
                          "model directory is readable" if readable else

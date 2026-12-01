@@ -7,7 +7,7 @@ else may reach stdout: diagnostics go to stderr.
 
 Tools, all thin wrappers over setup_flow.py (the same code `coli setup` runs):
 
-    detect_hardware   RAM, disk, CPU features, GPUs (Vulkan, NVIDIA)
+    detect_hardware   RAM, disk, CPU features, GPUs and compute accelerators
     recommend_models  the catalog against this machine, with the default marked
     install           build or fetch the engine and download a model, as a
                       background job that survives this server; progress is
