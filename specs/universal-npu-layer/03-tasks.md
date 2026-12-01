@@ -1,0 +1,59 @@
+# Phased implementation tasks
+
+Each phase is a reviewable change; do not mark a hardware or full-suite gate
+complete using mocks alone.
+
+## Phase 0: baseline and contracts
+
+- [x] T0.1 Audit inventory, Intel pilot and C engine integration hooks.
+- [x] T0.2 Define common C data types and an internal adapter contract.
+- [x] T0.3 Add a configurable fault/latency mock and hardware-free tests.
+
+The Phase 0 contract is not connected to inference. On the current Windows
+toolchain the full suite stops linking the existing DeepSeek V4 tests; this is
+not a completed full-suite gate.
+
+## Phase 1: discovery
+
+- [ ] T1.1 Add a registry, deterministic multi-device selection and cached probes.
+- [ ] T1.2 Integrate inventory without breaking existing doctor/MCP outputs;
+  expose structured NPU information through the existing CLI conventions.
+- [ ] T1.3 Test absent hardware, multiple devices, missing runtime and probe
+  failures; measure cold and warm AC-1 timing.
+
+## Phase 2: matching and precision
+
+- [ ] T2.1 Match full operation signatures against qualified capabilities.
+- [ ] T2.2 Enforce strict default precision and explicit target-dtype consent;
+  generate provenance without changing default output.
+- [ ] T2.3 Test denied and permitted paths and exact provenance fields.
+
+## Phase 3: Intel and fallback
+
+- [ ] T3.1 Implement an optional Intel adapter informed by the pilot; the
+  standalone Python experiment is not itself a production adapter.
+- [ ] T3.2 Implement staged output, isolation, fallback and circuit breaker.
+- [ ] T3.3 Test fault paths and numerical behavior; qualify real Intel hardware.
+
+## Phase 4: scheduling and concurrency
+
+- [ ] T4.1 Add conservative cost-based placement behind explicit enablement.
+- [ ] T4.2 Dispatch independent NPU work asynchronously with bounded resources.
+- [ ] T4.3 Test concurrency and unprofitable-placement fallback.
+
+## Phase 5: telemetry and adaptation
+
+- [ ] T5.1 Record compile, transfer, execution and failure measurements.
+- [ ] T5.2 Add bounded, atomic local calibration and version invalidation.
+- [ ] T5.3 Test EWMA placement and AC-5 using reproducible mock observations.
+
+## Phase 6: AMD and additional vendors
+
+- [ ] T6.1 Integrate existing AMD XDNA capabilities without changing `--xdna`
+  defaults, artifacts, explicit precision consent or fallback.
+- [ ] T6.2 Run shared adapter tests and qualify physical AMD hardware.
+- [ ] T6.3 Write `docs/npu-adapters.md` for incremental adapter qualification.
+
+Before upstream PRs, refresh `upstream/dev`, run the available full build and
+test suite, report blockers, and include exact real-hardware benchmarks. Do
+not claim a vendor, model or performance result without corresponding evidence.
