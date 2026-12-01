@@ -32,6 +32,18 @@ Capability identities include semantic operation and full tensor properties.
 Avoid a stable external plugin ABI until ownership, error handling and
 versioning have been exercised by real adapters.
 
+The Phase 1 internal registry probes registered adapters only on explicit
+request, caches both results and per-adapter errors, and preserves successful
+adapters when another probe fails. Its fixed limits are eight adapters, 32
+devices, and 127 bytes per metadata field; overflow or malformed identity is
+reported rather than silently truncated. Registration order is priority and
+healthy candidates within an adapter are ordered by vendor, device ID and
+fingerprint. A candidate is not a qualified operation or a routing decision.
+Registry and adapter storage must remain at stable addresses, callers must
+synchronize access, and refresh invalidates borrowed registry results.
+`coli npu info` currently reports the independent Python inventory only; no
+real adapter is registered or connected to it.
+
 `DeviceInfo`, `OpSignature`, `PrecisionPolicy`, `MatchDecision`,
 `ScheduleDecision`, `FallbackReason` and `ExecutionReport` are shared concepts.
 Calibration keys include device identity, driver, runtime, semantic operation,

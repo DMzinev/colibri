@@ -15,11 +15,21 @@ not a completed full-suite gate.
 
 ## Phase 1: discovery
 
-- [ ] T1.1 Add a registry, deterministic multi-device selection and cached probes.
+- [x] T1.1 Add a registry, deterministic multi-device selection and cached probes.
 - [ ] T1.2 Integrate inventory without breaking existing doctor/MCP outputs;
   expose structured NPU information through the existing CLI conventions.
 - [ ] T1.3 Test absent hardware, multiple devices, missing runtime and probe
   failures; measure cold and warm AC-1 timing.
+
+The internal registry has no production adapters and is not connected to the
+Python inventory or inference. `coli npu info --json` exposes the existing
+inventory and explicitly reports this separation. Mock discovery tests cover
+absent devices, priority, probe failures, cache/refresh, malformed metadata and
+capacity limits. The no-NPU timing criterion remains unverified: on the Intel
+AI Boost machine, three successive Windows inventory probes took 841, 720 and
+809 ms; those calls were not cached and did not measure a no-NPU machine.
+Native adapter probing is synchronous and is not isolated against driver
+crashes or hangs; it must not be put on the inference path.
 
 ## Phase 2: matching and precision
 

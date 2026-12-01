@@ -20,6 +20,10 @@ qualified artifacts are available. Backend readiness and memory/batch limits
 are reported as unprobed or unknown; an unavailable inventory is distinct
 from an empty one. Other operating systems currently report this inventory as
 unsupported. This inventory never selects or starts an NPU backend.
+`coli npu info` (or `coli npu info --json`) reports the same independent
+inventory without needing a model. The experimental common C registry is not
+connected to this command or inference, and universal NPU offload is not
+implemented. This does not change the separate opt-in XDNA backend below.
 
 Intel AI Boost is not an AMD XDNA device. This XDNA backend does not make
 Intel NPUs available to Colibri; neither inventory presence nor an installed
