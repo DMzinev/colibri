@@ -44,6 +44,18 @@ synchronize access, and refresh invalidates borrowed registry results.
 `coli npu info` currently reports the independent Python inventory only; no
 real adapter is registered or connected to it.
 
+The internal matcher checks semantic ID, exact attributes, every input and
+output tensor's dtype, layout, concrete shape, dimension multiples and buffer
+alignment guarantee, plus dynamic-shape support. Adapters must check actual
+buffer alignment again before execution. NULL policy means strict. The matcher
+only permits explicitly enumerated lower-precision conversions, and requires
+consent for each distinct converted dtype; unknown conversions fail closed.
+Equal-dtype strict matching also requires qualified exact arithmetic. When
+several capabilities qualify, exact precision is preferred. A match decision
+records the proposed compute and per-tensor dtypes, not an execution report:
+actual device, fallback and dtype provenance must be produced only by the
+future executor after it knows which path ran.
+
 `DeviceInfo`, `OpSignature`, `PrecisionPolicy`, `MatchDecision`,
 `ScheduleDecision`, `FallbackReason` and `ExecutionReport` are shared concepts.
 Calibration keys include device identity, driver, runtime, semantic operation,

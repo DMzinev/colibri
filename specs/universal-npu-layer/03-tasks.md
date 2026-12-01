@@ -33,10 +33,16 @@ crashes or hangs; it must not be put on the inference path.
 
 ## Phase 2: matching and precision
 
-- [ ] T2.1 Match full operation signatures against qualified capabilities.
+- [x] T2.1 Match operation signatures against qualified capabilities.
 - [ ] T2.2 Enforce strict default precision and explicit target-dtype consent;
   generate provenance without changing default output.
 - [ ] T2.3 Test denied and permitted paths and exact provenance fields.
+
+The matcher and precision gate are tested with mock capabilities, including
+mixed tensor dtypes, alignment, dynamic shapes, and exact-capability priority.
+They do not execute operations or produce execution provenance. AC-3 remains
+open until a qualified adapter, scheduler and executor demonstrate the actual
+device execution and report; mock eligibility alone does not satisfy it.
 
 ## Phase 3: Intel and fallback
 
