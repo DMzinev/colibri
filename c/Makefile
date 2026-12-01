@@ -1291,6 +1291,9 @@ tests/qwen_npu_cpu_reference$(EXE): tools/qwen_npu_cpu_reference.c qwen36.c
 tests/test_npu_contract$(EXE): tests/test_npu_contract.c tests/npu_mock.c tests/npu_mock.h npu/adapter.h
 	$(CC) $(CFLAGS) tests/test_npu_contract.c tests/npu_mock.c -o $@ $(LDFLAGS)
 
+tests/test_npu_registry$(EXE): tests/test_npu_registry.c tests/npu_mock.c tests/npu_mock.h npu/registry.c npu/registry.h npu/adapter.h
+	$(CC) $(CFLAGS) tests/test_npu_registry.c tests/npu_mock.c npu/registry.c -o $@ $(LDFLAGS)
+
 # The Metal graph against the CPU engine on a fixture the test writes (no
 # model needed). Needs a METAL=1 build of qwen36; where the graph cannot run
 # (the Apple Paravirtual device) it checks that the CPU engine takes over.
