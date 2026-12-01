@@ -1284,6 +1284,10 @@ tests/test_qwen36_kernels: tests/test_qwen36_kernels.c qwen36_gpu.h qwen36_cpu_m
 test-qwen36-kernels: tests/test_qwen36_kernels
 	./tests/test_qwen36_kernels
 
+# Research-only CPU reference for tools/qwen_npu_pilot.py.
+tests/qwen_npu_cpu_reference$(EXE): tools/qwen_npu_cpu_reference.c qwen36.c
+	$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS)
+
 # The Metal graph against the CPU engine on a fixture the test writes (no
 # model needed). Needs a METAL=1 build of qwen36; where the graph cannot run
 # (the Apple Paravirtual device) it checks that the CPU engine takes over.
