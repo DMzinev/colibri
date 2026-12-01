@@ -3412,17 +3412,16 @@ V4_TEST_LINK_OBJS = \
 	COLI_V4_UNIT_NATIVE_QUANT.o \
 	COLI_V4_UNIT_NATIVE_QUANT_DUAL.o \
 	COLI_V4_UNIT_NATIVE_QUANT_ROWS16.o
-# Windows engine objects are compiled with -DCOLI_V4_GPU_TIER (the CUDA tier
-# is resolved from coli_cuda_dsv4*.dll at runtime), so the matvec references in
-# native_quant.h resolve through the GPU unit + the DLL loader. Both are inert
-# without a DLL next to the test binary.
+# Windows unit objects include GPU dispatch references, but this is a CPU
+# harness. Fail loudly if one is actually called rather than linking the whole
+# GPU unit and its unrelated engine dependencies.
 ifneq ($(IS_WIN),)
-V4_TEST_LINK_OBJS += COLI_V4_UNIT_GPU.o backend_loader_dsv4.o
-V4_TEST_EXTRA_TARGETS = COLI_V4_UNIT_GPU.o backend_loader_dsv4.o
+V4_TEST_GPU_STUB = tests/v4_cpu_gpu_stubs.c
+V4_TEST_LINK_OBJS += $(V4_TEST_GPU_STUB)
 endif
 
 tests/test_deepseek_v4$(EXE): tests/test_deepseek_v4.c sse41_kernels.h deepseek_v4.c deepseek_v4.h compat.h \
-		Makefile.deepseek-v4.units Makefile.deepseek-v4
+		Makefile.deepseek-v4.units Makefile.deepseek-v4 $(V4_TEST_GPU_STUB)
 	$(MAKE) -f Makefile.deepseek-v4 ARCH=$(ARCH) deepseek-v4-test-objs \
 		COLI_V4_UNIT_ST.o COLI_V4_UNIT_CONFIG.o COLI_V4_UNIT_MATH.o COLI_V4_UNIT_SPARSE_ATTENTION.o \
 		COLI_V4_UNIT_ROUTE_BF16.o \
@@ -3430,8 +3429,7 @@ tests/test_deepseek_v4$(EXE): tests/test_deepseek_v4.c sse41_kernels.h deepseek_
 		COLI_V4_UNIT_NATIVE_QUANT_DUAL.o COLI_V4_UNIT_NATIVE_QUANT_ROWS16.o \
 		COLI_V4_UNIT_EXPERT_ROWS16.o \
 		$(V4_HOT_TEST_OBJ) \
-		$(V4_BATCH_TEST_OBJ) \
-		$(V4_TEST_EXTRA_TARGETS)
+		$(V4_BATCH_TEST_OBJ)
 	$(CC) $(CFLAGS) -DCOLI_V4_TEST_HOOKS $< $(V4_TEST_LINK_OBJS) \
 		-o $@ -pthread $(LDFLAGS)
 
@@ -3440,7 +3438,7 @@ tests/test_deepseek_v4$(EXE): tests/test_deepseek_v4.c sse41_kernels.h deepseek_
 # coli_cuda_dsv4.dll of this tree beside the binary (make cuda-dsv4-dll first), so it
 # is a named target, not a tests/test_* rule that `check` would pick up. The GPU unit
 # with the test hooks, COLI_V4_UNIT_GPU_HOOK.o (Makefile.deepseek-v4), replaces
-# COLI_V4_UNIT_GPU.o for this binary only.
+# the CPU harness stubs for this binary only.
 ifneq ($(IS_WIN),)
 .PHONY: dsv4-route-scratch-test
 dsv4-route-scratch-test: tests/test_v4_route_scratch_cuda.c Makefile.deepseek-v4.units Makefile.deepseek-v4
@@ -3450,8 +3448,8 @@ dsv4-route-scratch-test: tests/test_v4_route_scratch_cuda.c Makefile.deepseek-v4
 		COLI_V4_UNIT_NATIVE_QUANT.o COLI_V4_UNIT_NATIVE_QUANT_DUAL.o COLI_V4_UNIT_NATIVE_QUANT_ROWS16.o \
 		COLI_V4_UNIT_EXPERT_ROWS16.o $(V4_HOT_TEST_OBJ) $(V4_BATCH_TEST_OBJ) \
 		backend_loader_dsv4.o COLI_V4_UNIT_GPU_HOOK.o
-	$(CC) $(CFLAGS) -DCOLI_V4_TEST_HOOKS $< $(filter-out COLI_V4_UNIT_GPU.o,$(V4_TEST_LINK_OBJS)) \
-		COLI_V4_UNIT_GPU_HOOK.o -o dsv4_route_scratch_cuda_test$(EXE) -pthread $(LDFLAGS)
+	$(CC) $(CFLAGS) -DCOLI_V4_TEST_HOOKS $< $(filter-out $(V4_TEST_GPU_STUB),$(V4_TEST_LINK_OBJS)) \
+		COLI_V4_UNIT_GPU_HOOK.o backend_loader_dsv4.o -o dsv4_route_scratch_cuda_test$(EXE) -pthread $(LDFLAGS)
 	./dsv4_route_scratch_cuda_test$(EXE) 0
 	./dsv4_route_scratch_cuda_test$(EXE) 1
 endif

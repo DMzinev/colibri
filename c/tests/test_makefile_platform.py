@@ -133,6 +133,26 @@ class MakefilePlatformTests(unittest.TestCase):
                 self.assertEqual(link.split()[0], cc)
                 self.assertEqual(link.split()[-3:], tail)
 
+    def test_deepseek_v4_cpu_and_real_gpu_test_links_are_separate(self):
+        windows = "x86_64-w64-mingw32"
+        cpu = self._dry_run("tests/test_deepseek_v4.exe", windows).stdout
+        cpu_link = next(line for line in cpu.splitlines()
+                        if "-DCOLI_V4_TEST_HOOKS tests/test_deepseek_v4.c " in line)
+        self.assertIn("tests/v4_cpu_gpu_stubs.c", cpu_link)
+        self.assertNotIn("COLI_V4_UNIT_GPU.o", cpu_link)
+
+        gpu = self._dry_run("dsv4-route-scratch-test", windows).stdout.replace("\\\n", " ")
+        gpu_link = next(line for line in gpu.splitlines()
+                        if "-DCOLI_V4_TEST_HOOKS tests/test_v4_route_scratch_cuda.c " in line)
+        self.assertNotIn("tests/v4_cpu_gpu_stubs.c", gpu_link)
+        self.assertIn("COLI_V4_UNIT_GPU_HOOK.o", gpu_link)
+        self.assertIn("backend_loader_dsv4.o", gpu_link)
+
+        linux = self._dry_run("tests/test_deepseek_v4", "x86_64-unknown-linux-gnu").stdout
+        linux_link = next(line for line in linux.splitlines()
+                          if "-DCOLI_V4_TEST_HOOKS tests/test_deepseek_v4.c " in line)
+        self.assertNotIn("tests/v4_cpu_gpu_stubs.c", linux_link)
+
     def test_deepseek_v4_clang_stub_only_when_num_devices_is_unresolved(self):
         # libomp.a's weak omp_get_num_devices stays unresolved with MSYS2's 22.1.7 or
         # binutils 2.46; where it links, no second definition is added (#2286)
