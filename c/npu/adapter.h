@@ -7,7 +7,7 @@
 /* Internal C contract; not yet a stable external plugin ABI. */
 #define COLI_NPU_MAX_RANK 8
 #define COLI_NPU_MAX_INPUTS 4
-#define COLI_NPU_ADAPTER_CONTRACT_VERSION 2u
+#define COLI_NPU_ADAPTER_CONTRACT_VERSION 4u
 
 typedef enum {
     COLI_NPU_DTYPE_UNKNOWN = 0,
@@ -38,7 +38,8 @@ typedef enum {
     COLI_NPU_REASON_UNQUALIFIED,
     COLI_NPU_REASON_UNPROFITABLE,
     COLI_NPU_REASON_CIRCUIT_OPEN,
-    COLI_NPU_REASON_RUNTIME_FAILURE
+    COLI_NPU_REASON_RUNTIME_FAILURE,
+    COLI_NPU_REASON_RESOURCE_LIMIT
 } ColiNpuFallbackReason;
 
 typedef enum {
@@ -132,6 +133,14 @@ typedef struct {
     ColiNpuFallbackReason reason;
     double latency_delta_ms;
     int latency_delta_known;
+    ColiNpuStatus npu_status;
+    int completed;
+    unsigned input_count;
+    ColiNpuDtype requested_inputs[COLI_NPU_MAX_INPUTS];
+    ColiNpuDtype executed_inputs[COLI_NPU_MAX_INPUTS];
+    ColiNpuDtype executed_output;
+    double estimated_npu_ms, baseline_ms;
+    int estimate_known;
 } ColiNpuExecutionReport;
 
 typedef struct {
@@ -145,8 +154,13 @@ typedef struct { void *data; size_t bytes; } ColiNpuOutput;
 /* The engine owns all buffers and must stage output before publication.
  * Input metadata is borrowed for the duration of a call. Returned metadata
  * and capabilities are borrowed from the adapter and must be copied to persist.
- * Prepared handles are adapter-owned.
- * The caller releases each successfully prepared handle exactly once. */
+ * The selected capability passed to estimate and prepare is a value snapshot,
+ * borrowed only for that call; adapters must not depend on pointer identity.
+ * The adapter must execute that capability and return the requested output
+ * format, including any explicitly authorized conversions.
+ * Prepared handles are adapter-owned. On any return, prepare must set the
+ * handle to NULL or a releasable handle; the caller releases any non-NULL
+ * handle exactly once, including after a failed prepare. */
 typedef struct {
     uint32_t contract_version;
     size_t struct_size;
@@ -154,8 +168,10 @@ typedef struct {
     const char *name;
     ColiNpuStatus (*detect)(void *, ColiNpuDeviceInfo *, size_t, size_t *);
     ColiNpuStatus (*capabilities)(void *, size_t, const ColiNpuCapability **, size_t *);
-    ColiNpuStatus (*estimate_cost)(void *, size_t, const ColiNpuOpSignature *, ColiNpuCost *);
-    ColiNpuStatus (*prepare)(void *, size_t, const ColiNpuOpSignature *, void **);
+    ColiNpuStatus (*estimate_cost)(void *, size_t, const ColiNpuOpSignature *,
+                                   const ColiNpuCapability *, ColiNpuCost *);
+    ColiNpuStatus (*prepare)(void *, size_t, const ColiNpuOpSignature *,
+                             const ColiNpuCapability *, void **);
     ColiNpuStatus (*execute)(void *, void *, const ColiNpuInput *, size_t, ColiNpuOutput *);
     void (*release)(void *, void *);
 } ColiNpuAdapter;

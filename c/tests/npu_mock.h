@@ -13,6 +13,9 @@ typedef struct {
     ColiNpuCost cost;
     int prepared;
     size_t prepared_bytes;
+    int dirty_on_failure, mutate_input_on_failure, alter_output_descriptor;
+    int invalidate_capabilities_on_estimate, handle_on_prepare_failure;
+    unsigned prepare_calls, execute_calls;
 } ColiNpuMock;
 
 void coli_npu_mock_init(ColiNpuMock *mock, ColiNpuAdapter *adapter);

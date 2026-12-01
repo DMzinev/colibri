@@ -48,29 +48,29 @@ int main(void) {
     mock.capability.inputs[0].dims[0].max = 3;
     ColiNpuOpSignature op = copy_op();
     void *handle = NULL;
-    check(a.prepare(a.context, 0, &op, &handle) == COLI_NPU_UNSUPPORTED && !handle,
+    check(a.prepare(a.context, 0, &op, &mock.capability, &handle) == COLI_NPU_UNSUPPORTED && !handle,
           "configured shape is enforced");
     mock.capability.inputs[0].dims[0].max = 16;
     op.inputs[0].dtype = COLI_NPU_F16;
-    check(a.prepare(a.context, 0, &op, &handle) == COLI_NPU_UNSUPPORTED && !handle,
+    check(a.prepare(a.context, 0, &op, &mock.capability, &handle) == COLI_NPU_UNSUPPORTED && !handle,
           "dtype mismatch is refused");
     op = copy_op();
     const char attributes[] = "variant";
     op.attributes = attributes; op.attributes_bytes = sizeof attributes;
-    check(a.prepare(a.context, 0, &op, &handle) == COLI_NPU_UNSUPPORTED && !handle,
+    check(a.prepare(a.context, 0, &op, &mock.capability, &handle) == COLI_NPU_UNSUPPORTED && !handle,
           "unqualified attributes are refused");
     mock.capability.attributes = attributes;
     mock.capability.attributes_bytes = sizeof attributes;
     mock.prepare_result = COLI_NPU_TIMEOUT;
-    check(a.prepare(a.context, 0, &op, &handle) == COLI_NPU_TIMEOUT && !handle,
+    check(a.prepare(a.context, 0, &op, &mock.capability, &handle) == COLI_NPU_TIMEOUT && !handle,
           "prepare timeout is surfaced");
     mock.prepare_result = COLI_NPU_OK;
-    check(a.prepare(a.context, 0, &op, &handle) == COLI_NPU_OK && handle,
+    check(a.prepare(a.context, 0, &op, &mock.capability, &handle) == COLI_NPU_OK && handle,
           "supported operation prepares");
 
     mock.cost = (ColiNpuCost){1, 2, 3, 4, 1};
     ColiNpuCost cost = {0};
-    check(a.estimate_cost(a.context, 0, &op, &cost) == COLI_NPU_OK &&
+    check(a.estimate_cost(a.context, 0, &op, &mock.capability, &cost) == COLI_NPU_OK &&
           cost.known && cost.execute_ms == 3, "configured cost");
     float src[] = {1, 2, 3, 4}, dst[] = {-1, -1, -1, -1};
     ColiNpuInput input = {src, sizeof src};

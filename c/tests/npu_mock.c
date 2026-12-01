@@ -24,11 +24,16 @@ static ColiNpuStatus capabilities(void *ctx, size_t device,
 }
 
 static ColiNpuStatus estimate(void *ctx, size_t device,
-                              const ColiNpuOpSignature *op, ColiNpuCost *cost) {
+                              const ColiNpuOpSignature *op, const ColiNpuCapability *selected,
+                              ColiNpuCost *cost) {
     ColiNpuMock *m = ctx;
-    if (!op || !cost) return COLI_NPU_INVALID;
+    if (!op || !selected || !cost) return COLI_NPU_INVALID;
     if (!m->present || device != 0) return COLI_NPU_UNAVAILABLE;
     *cost = m->cost;
+    if (m->invalidate_capabilities_on_estimate) {
+        m->capability.semantic_id = "invalidated";
+        m->capability.inputs[0].dims[0].max = 0;
+    }
     return COLI_NPU_OK;
 }
 
@@ -62,14 +67,20 @@ static int tensor_bytes(const ColiNpuTensorSpec *t, size_t *bytes) {
     return 1;
 }
 
-static ColiNpuStatus prepare(void *ctx, size_t device, const ColiNpuOpSignature *op, void **handle) {
+static ColiNpuStatus prepare(void *ctx, size_t device, const ColiNpuOpSignature *op,
+                             const ColiNpuCapability *selected, void **handle) {
     ColiNpuMock *m = ctx;
+    m->prepare_calls++;
     if (!handle) return COLI_NPU_INVALID;
     *handle = NULL;
-    if (!op || !op->semantic_id) return COLI_NPU_INVALID;
+    if (!op || !op->semantic_id || !selected ||
+        selected->execution_dtype != m->capability.execution_dtype) return COLI_NPU_INVALID;
     if (!m->present || device != 0) return COLI_NPU_UNAVAILABLE;
-    if (m->prepare_result != COLI_NPU_OK) return m->prepare_result;
-    const ColiNpuCapability *cap = &m->capability;
+    if (m->prepare_result != COLI_NPU_OK) {
+        if (m->handle_on_prepare_failure) { m->prepared = 1; *handle = m; }
+        return m->prepare_result;
+    }
+    const ColiNpuCapability *cap = selected;
     if (!cap->semantic_id || strcmp(op->semantic_id, cap->semantic_id) ||
         op->attributes_bytes != cap->attributes_bytes ||
         (op->attributes_bytes && (!op->attributes || !cap->attributes ||
@@ -94,13 +105,23 @@ static ColiNpuStatus prepare(void *ctx, size_t device, const ColiNpuOpSignature 
 static ColiNpuStatus execute(void *ctx, void *handle, const ColiNpuInput *inputs,
                              size_t count, ColiNpuOutput *output) {
     ColiNpuMock *m = ctx;
+    m->execute_calls++;
     if (handle != m || !m->prepared || !inputs || count != 1 || !output ||
         !inputs[0].data || !output->data || inputs[0].bytes != m->prepared_bytes ||
-        output->bytes != m->prepared_bytes)
+        output->bytes != m->prepared_bytes ||
+        (m->capability.inputs[0].alignment_bytes &&
+         (uintptr_t)inputs[0].data % m->capability.inputs[0].alignment_bytes) ||
+        (m->capability.output.alignment_bytes &&
+         (uintptr_t)output->data % m->capability.output.alignment_bytes))
         return COLI_NPU_INVALID;
     if (m->wait_ms) m->wait_ms(m->latency_ms);
-    if (m->execute_result != COLI_NPU_OK) return m->execute_result;
+    if (m->execute_result != COLI_NPU_OK) {
+        if (m->dirty_on_failure) memset(output->data, 0xcc, output->bytes);
+        if (m->mutate_input_on_failure) memset((void *)inputs[0].data, 0xee, inputs[0].bytes);
+        return m->execute_result;
+    }
     memmove(output->data, inputs[0].data, output->bytes);
+    if (m->alter_output_descriptor) output->bytes--;
     return COLI_NPU_OK;
 }
 
