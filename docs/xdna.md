@@ -13,6 +13,18 @@ Without `--xdna` nothing changes: no helper is loaded, no device is opened, and
 the engine produces exactly the results it produces today. Installing the
 optional package does not enable anything on its own.
 
+On Windows, `coli doctor` and the MCP `detect_hardware` tool also report the
+Windows compute-accelerator inventory. A device reported as present, even with
+Windows status `OK`, does not establish that an NPU backend, runtime or
+qualified artifacts are available. Backend readiness and memory/batch limits
+are reported as unprobed or unknown; an unavailable inventory is distinct
+from an empty one. Other operating systems currently report this inventory as
+unsupported. This inventory never selects or starts an NPU backend.
+
+Intel AI Boost is not an AMD XDNA device. This XDNA backend does not make
+Intel NPUs available to Colibri; neither inventory presence nor an installed
+third-party runtime proves that model operations can be offloaded.
+
 `--xdna` works by setting `COLI_XDNA=1` for the engine, and the engine reads that
 variable directly — so if you export it yourself it has the same effect, with or
 without the flag. That is the only other way in.
