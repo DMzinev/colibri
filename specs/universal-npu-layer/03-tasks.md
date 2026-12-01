@@ -9,9 +9,11 @@ complete using mocks alone.
 - [x] T0.2 Define common C data types and an internal adapter contract.
 - [x] T0.3 Add a configurable fault/latency mock and hardware-free tests.
 
-The Phase 0 contract is not connected to inference. On the current Windows
-toolchain the full suite stops linking the existing DeepSeek V4 tests; this is
-not a completed full-suite gate.
+The Phase 0 contract is not connected to inference. The Windows DeepSeek V4
+CPU test harness now links and runs separately from the real-GPU test path.
+The native suite passed on the current toolchain. The full suite remains
+incomplete: Python tests exposed Windows path and symlink-privilege failures;
+the full-run environment also affected UTF-8 and OpenMP-related tests.
 
 ## Phase 1: discovery
 

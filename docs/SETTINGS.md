@@ -23,6 +23,7 @@ Flags may also be given **after** the subcommand. Most flags map onto an engine 
 | `plan` | Show the computed RAM/VRAM placement plan (`--json` for machine-readable). |
 | `mirror` | Plan, stage, or verify a usage-ranked partial model mirror (see [multidisk.md](multidisk.md)). |
 | `doctor` | Environment/health check (`--json` report, `--deep` strict preflight). |
+| `npu info` | Read-only accelerator inventory (`--json` for machine-readable); does not establish NPU backend readiness. |
 | `tune` | Measure and save the fastest quality-preserving execution profile for this machine/model. |
 | `run "<prompt>"` | One-shot generation for the given prompt (positional, may be multi-word). |
 | `chat` | Interactive REPL chat. |
